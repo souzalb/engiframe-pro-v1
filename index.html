@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EngiFrame Pro - Análise Estrutural IA</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="stylesheet" href="style.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css"
+    />
+
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: { colors: { brand: { 500: "#6366f1", 600: "#4f46e5" } } },
+        },
+      };
+    </script>
+  </head>
+  <body class="h-screen w-screen text-slate-800 bg-slate-50 relative">
+    <div id="grid-container" class="absolute inset-0 z-0 bg-slate-50">
+      <canvas id="main-canvas" class="w-full h-full block"></canvas>
+    </div>
+
+    <div class="relative z-10 h-full flex flex-col pointer-events-none">
+      <header class="p-4 flex justify-between items-center pointer-events-auto">
+        <div class="flex items-center gap-4">
+          <div
+            class="flex items-center gap-3 glass px-4 py-2 rounded-full shadow-sm border border-slate-200"
+          >
+            <div class="bg-brand-600 text-white p-1.5 rounded-lg shadow-md">
+              <i data-lucide="activity" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h1 class="text-lg font-bold leading-tight text-slate-800">
+                EngiFrame <span class="text-brand-600">Pro</span>
+              </h1>
+              <p class="text-xs text-slate-500 font-medium">
+                Structural Analysis AI
+              </p>
+            </div>
+          </div>
+          <div
+            class="flex items-center gap-2 glass px-3 py-2 rounded-full shadow-sm border border-slate-200 group"
+          >
+            <i data-lucide="grid-3x3" class="w-4 h-4 text-slate-400"></i>
+            <label class="text-xs font-bold text-slate-500 uppercase"
+              >Grid:</label
+            >
+            <input
+              type="number"
+              id="grid-size-input"
+              value="1.0"
+              step="0.1"
+              min="0.1"
+              class="w-14 bg-slate-100/50 border-none rounded text-sm font-bold text-brand-600 text-center focus:outline-none"
+            />
+            <span class="text-xs text-slate-400 font-medium">m</span>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <button
+            id="reset-btn"
+            class="glass hover:bg-red-50 text-red-600 px-4 py-2 rounded-full text-sm font-bold shadow-sm"
+          >
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+          <button
+            id="calculate-btn"
+            class="bg-brand-600 hover:bg-brand-500 text-white px-6 py-2 rounded-full text-sm font-bold shadow-lg shadow-brand-500/30 flex items-center gap-2"
+          >
+            <i data-lucide="play" class="w-4 h-4 fill-current"></i> Calcular
+          </button>
+          <button
+            id="gemini-explain-btn"
+            class="hidden bg-purple-600 hover:bg-purple-500 text-white px-5 py-2 rounded-full text-sm font-bold shadow-lg shadow-purple-500/30 flex items-center gap-2"
+          >
+            <i data-lucide="sparkles" class="w-4 h-4"></i> AI Tutor
+          </button>
+        </div>
+      </header>
+
+      <div
+        id="properties-panel"
+        class="absolute top-20 right-4 w-72 glass p-5 rounded-2xl shadow-2xl border border-white/50 hidden float-enter pointer-events-auto"
+      >
+        <div
+          class="flex justify-between items-center mb-4 border-b border-slate-100 pb-2"
+        >
+          <h3
+            class="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2"
+          >
+            <i data-lucide="sliders" class="w-3 h-3"></i> Propriedades
+          </h3>
+          <button
+            onclick="window.closeProperties()"
+            class="text-slate-400 hover:text-slate-600"
+          >
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </div>
+        <div id="prop-content" class="space-y-4"></div>
+      </div>
+
+      <div class="flex-1"></div>
+
+      <div
+        id="results-drawer"
+        class="bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-2xl transition-transform duration-500 transform translate-y-[120%] pointer-events-auto flex flex-col max-h-[50vh] z-50"
+      >
+        <div
+          class="flex justify-between items-center px-6 py-3 border-b border-slate-100 bg-slate-50/50 cursor-pointer"
+          id="drawer-header"
+        >
+          <div class="flex items-center gap-2 text-brand-600">
+            <i data-lucide="bar-chart-2" class="w-4 h-4"></i
+            ><span class="font-bold text-sm">Resultados</span>
+          </div>
+          <button id="close-drawer" class="p-1 hover:bg-slate-200 rounded-full">
+            <i data-lucide="chevron-down" class="w-5 h-5 text-slate-500"></i>
+          </button>
+        </div>
+        <div
+          class="p-8 overflow-x-auto flex gap-8 h-full items-center justify-start pb-10"
+        >
+          <div
+            class="min-w-[400px] h-64 bg-white rounded-xl border border-slate-200 p-4 relative"
+          >
+            <h4
+              class="text-[10px] font-bold text-slate-400 uppercase absolute top-4 left-5"
+            >
+              Cortante (V)
+            </h4>
+            <div class="h-full w-full pt-6">
+              <canvas id="shear-chart"></canvas>
+            </div>
+          </div>
+          <div
+            class="min-w-[400px] h-64 bg-white rounded-xl border border-slate-200 p-4 relative"
+          >
+            <h4
+              class="text-[10px] font-bold text-slate-400 uppercase absolute top-4 left-5"
+            >
+              Momento (M)
+            </h4>
+            <div class="h-full w-full pt-6">
+              <canvas id="moment-chart"></canvas>
+            </div>
+          </div>
+          <div
+            class="min-w-[400px] h-64 bg-white rounded-xl border border-slate-200 p-4 relative"
+          >
+            <h4
+              class="text-[10px] font-bold text-slate-400 uppercase absolute top-4 left-5"
+            >
+              Axial (N)
+            </h4>
+            <div class="h-full w-full pt-6">
+              <canvas id="axial-chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="absolute bottom-8 left-1/2 transform -translate-x-1/2 glass-dark px-3 py-2.5 rounded-2xl shadow-2xl flex items-center gap-1.5 pointer-events-auto z-40 ring-1 ring-white/10"
+      >
+        <button
+          class="tool-btn p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="node"
+          title="Nó"
+        >
+          <i data-lucide="circle-dot" class="w-5 h-5"></i>
+        </button>
+        <div class="w-px h-6 bg-white/10 mx-1"></div>
+        <button
+          class="tool-btn p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="pin-support"
+          title="Apoio Fixo"
+        >
+          <i data-lucide="triangle" class="w-5 h-5"></i>
+        </button>
+        <button
+          class="tool-btn p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="roller-support"
+          title="Apoio Móvel"
+        >
+          <i data-lucide="disc" class="w-5 h-5"></i>
+        </button>
+        <button
+          class="tool-btn p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="fixed-support"
+          title="Engaste"
+        >
+          <i data-lucide="square" class="w-5 h-5"></i>
+        </button>
+        <div class="w-px h-6 bg-white/10 mx-1"></div>
+        <button
+          class="tool-btn p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="point-load"
+          title="Carga Pontual"
+        >
+          <i data-lucide="arrow-down" class="w-5 h-5"></i>
+        </button>
+
+        <button
+          class="tool-btn group relative p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="inclined-load"
+          title="Carga Inclinada"
+        >
+          <i data-lucide="move-diagonal" class="w-5 h-5"></i>
+          <span
+            class="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition pointer-events-none whitespace-nowrap"
+            >Carga Inclinada</span
+          >
+        </button>
+        <button
+          class="tool-btn p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="dist-load"
+          title="Carga Distribuída"
+        >
+          <i data-lucide="align-justify" class="w-5 h-5"></i>
+        </button>
+        <button
+          class="tool-btn p-3 rounded-xl hover:bg-white/15 transition text-slate-400 hover:text-white"
+          data-tool="horiz-load"
+          title="Força Horizontal"
+        >
+          <i data-lucide="arrow-right" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div
+      id="toast"
+      class="fixed top-6 left-1/2 transform -translate-x-1/2 glass px-6 py-3 rounded-full shadow-xl transition-all duration-300 opacity-0 translate-y-[-20px] pointer-events-none flex items-center gap-3 z-[60]"
+    >
+      <span id="toast-icon"></span
+      ><span id="toast-msg" class="font-semibold text-sm text-slate-700"></span>
+    </div>
+
+    <div
+      id="gemini-modal"
+      class="fixed inset-0 bg-slate-900/60 backdrop-blur-md hidden z-[100] flex items-center justify-center p-4 transition-opacity opacity-0"
+    >
+      <div
+        class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden transform scale-95 transition-transform duration-300 border border-slate-200"
+        id="gemini-modal-panel"
+      >
+        <div
+          class="bg-slate-50/80 p-4 border-b border-slate-100 flex justify-between items-center backdrop-blur-sm"
+        >
+          <div class="flex items-center gap-3">
+            <div
+              class="bg-gradient-to-br from-purple-600 to-pink-600 p-2 rounded-lg text-white shadow-lg shadow-purple-500/20"
+            >
+              <i data-lucide="bot" class="w-5 h-5"></i>
+            </div>
+            <div class="flex flex-col">
+              <h2 class="font-bold text-slate-800 text-sm">
+                Tutor Inteligente
+              </h2>
+              <p class="text-[10px] text-slate-500 font-medium">
+                Powered by Gemini 1.5
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="export-btn"
+              class="text-slate-500 hover:text-purple-600 transition flex items-center gap-1 text-xs font-bold border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-white hover:shadow-sm"
+              title="Baixar PDF"
+            >
+              <i data-lucide="download" class="w-4 h-4"></i> PDF
+            </button>
+
+            <button
+              id="gemini-modal-close"
+              class="text-slate-400 hover:text-slate-700 p-2 rounded-full hover:bg-slate-200 transition"
+            >
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </div>
+        <div
+          id="gemini-modal-content"
+          class="p-8 overflow-y-auto prose prose-slate prose-sm max-w-none leading-relaxed text-slate-600"
+        ></div>
+        <div
+          id="gemini-loading"
+          class="absolute inset-0 bg-white/90 backdrop-blur z-10 flex flex-col items-center justify-center hidden"
+        >
+          <div class="relative w-12 h-12">
+            <div
+              class="absolute top-0 left-0 w-full h-full border-4 border-purple-100 rounded-full animate-pulse"
+            ></div>
+            <div
+              class="absolute top-0 left-0 w-full h-full border-t-4 border-purple-600 rounded-full animate-spin"
+            ></div>
+          </div>
+          <p
+            class="mt-4 text-slate-500 text-xs font-bold uppercase tracking-widest animate-pulse"
+          >
+            Analisando estrutura...
+          </p>
+        </div>
+      </div>
+    </div>
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
